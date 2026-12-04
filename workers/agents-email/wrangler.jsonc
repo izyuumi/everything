@@ -2,7 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "agents-email-intake",
   "main": "src/index.ts",
-  "compatibility_date": "2026-12-05",
+  "compatibility_date": "2026-12-04",
   "workers_dev": false,
   "preview_urls": false,
   "observability": {
