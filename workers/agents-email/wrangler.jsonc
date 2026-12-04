@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agents-email-intake",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-05",
+  "workers_dev": false,
+  "preview_urls": false,
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "invocation_logs": false
+    }
+  },
+  "secrets": {
+    "required": ["ALLOWLIST", "WEBHOOK_URL", "WEBHOOK_SECRET"]
+  }
+}
