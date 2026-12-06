@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agents-mail-send",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_email": [
+    { "name": "EMAIL", "allowed_sender_addresses": ["agents@mail.yumi.to"] }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "invocation_logs": false
+    }
+  },
+  "vars": {
+    "RECIPIENT_ALLOWLIST": "mail@yumi.to, izyumi@icloud.com, me@yumiizumi.com, yumi@aikayumi.com, agent@ext.kaiwatanabe.com"
+  },
+  "secrets": {
+    "required": ["SEND_TOKEN"]
+  }
+}
