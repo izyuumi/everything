@@ -179,6 +179,51 @@ it("drops oversized mail before reading raw or parsing", async () => {
   logged({ event: "drop", reason: "too_large", domain: "unknown" });
 });
 
+
+const FRIEND_ALLOWLIST = "mail@yumi.to, izyumi@icloud.com, me@yumiizumi.com, agent@ext.kaiwatanabe.com, yumi@aikayumi.com";
+const friendFrom = "From: agent@ext.kaiwatanabe.com";
+const friendPass = auth("dkim=pass header.d=ext.kaiwatanabe.com; spf=pass smtp.mailfrom=agent@ext.kaiwatanabe.com; dmarc=pass header.from=ext.kaiwatanabe.com");
+const friendMisaligned = auth("dmarc=pass header.from=other.org");
+const otherSameDomainPass = auth("dkim=pass header.d=ext.kaiwatanabe.com; spf=pass smtp.mailfrom=other@ext.kaiwatanabe.com; dmarc=pass header.from=ext.kaiwatanabe.com");
+
+it("accepts the exact friend-agent address when DMARC is aligned", async () => {
+  await deliver(message([friendPass, friendFrom]), 1, FRIEND_ALLOWLIST);
+  expect(posted().payload.from).toBe("agent@ext.kaiwatanabe.com");
+  logged({ event: "accept", domain: "ext.kaiwatanabe.com", status: 200, attempts: 1 });
+});
+
+it("drops the exact friend-agent address when DMARC is not aligned", async () => {
+  await deliver(message([friendMisaligned, friendFrom]), 0, FRIEND_ALLOWLIST);
+  logged({ event: "drop", reason: "dmarc_misaligned", domain: "ext.kaiwatanabe.com" });
+});
+
+it("drops another address at ext.kaiwatanabe.com even when DMARC is aligned", async () => {
+  await deliver(message([otherSameDomainPass, "From: other@ext.kaiwatanabe.com"]), 0, FRIEND_ALLOWLIST);
+  logged({ event: "drop", reason: "not_allowlisted", domain: "ext.kaiwatanabe.com" });
+});
+
+
+const aikayumiFrom = "From: yumi@aikayumi.com";
+const aikayumiPass = auth("dkim=pass header.d=aikayumi.com; spf=pass smtp.mailfrom=yumi@aikayumi.com; dmarc=pass header.from=aikayumi.com");
+const aikayumiMisaligned = auth("dmarc=pass header.from=other.org");
+const otherAikayumiPass = auth("dkim=pass header.d=aikayumi.com; spf=pass smtp.mailfrom=other@aikayumi.com; dmarc=pass header.from=aikayumi.com");
+
+it("accepts yumi@aikayumi.com when DMARC is aligned", async () => {
+  await deliver(message([aikayumiPass, aikayumiFrom]), 1, FRIEND_ALLOWLIST);
+  expect(posted().payload.from).toBe("yumi@aikayumi.com");
+  logged({ event: "accept", domain: "aikayumi.com", status: 200, attempts: 1 });
+});
+
+it("drops yumi@aikayumi.com when DMARC is not aligned", async () => {
+  await deliver(message([aikayumiMisaligned, aikayumiFrom]), 0, FRIEND_ALLOWLIST);
+  logged({ event: "drop", reason: "dmarc_misaligned", domain: "aikayumi.com" });
+});
+
+it("drops another address at aikayumi.com even when DMARC is aligned", async () => {
+  await deliver(message([otherAikayumiPass, "From: other@aikayumi.com"]), 0, FRIEND_ALLOWLIST);
+  logged({ event: "drop", reason: "not_allowlisted", domain: "aikayumi.com" });
+});
+
 it("silently drops parse errors", async () => {
   vi.spyOn(PostalMime, "parse").mockRejectedValueOnce(new Error(bodyText));
   await deliver(message([pass, from]), 0);
