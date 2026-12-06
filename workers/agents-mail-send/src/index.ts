@@ -1,4 +1,5 @@
 import { bearerToken, tokenMatches } from "./auth";
+import { allowlistRejects, E_RECIPIENT_NOT_ALLOWED } from "./allowlist";
 import { compose } from "./compose";
 import { MAX_REQUEST_BYTES } from "./config";
 
@@ -33,6 +34,14 @@ export default {
     if (!composed.ok) {
       log({ event: "rejected" });
       return reply(400, { ok: false, error: composed.error });
+    }
+    if (allowlistRejects(composed.message, env.RECIPIENT_ALLOWLIST)) {
+      log({ event: "rejected", code: E_RECIPIENT_NOT_ALLOWED });
+      return reply(403, {
+        ok: false,
+        error: E_RECIPIENT_NOT_ALLOWED,
+        message: "every to, cc and bcc address must be on the recipient allowlist",
+      });
     }
     if (composed.dryRun) {
       log({ event: "dry_run" });

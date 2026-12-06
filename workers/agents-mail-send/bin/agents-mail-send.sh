@@ -5,6 +5,8 @@ usage() {
   cat <<'USAGE'
 Usage: agents-mail-send.sh --to ADDR [--to ADDR ...] --subject TEXT --body-file FILE [--in-reply-to '<id@host>'] [--references '<id@host> ...'] [--dry-run | --send]
 Dry run is the default and sends nothing. A real send needs --send. From is always agents@mail.yumi.to.
+A recipient not on the allowlist is refused with HTTP 403 and error E_RECIPIENT_NOT_ALLOWED, and nothing is sent.
+Other errors include 401 unauthorized, 400 validation, 413 request too large, and 502 send_failed.
 Environment: AGENTS_MAIL_SEND_URL (endpoint), AGENTS_MAIL_SEND_TOKEN_FILE (bearer token file, mode 600)
 USAGE
 }

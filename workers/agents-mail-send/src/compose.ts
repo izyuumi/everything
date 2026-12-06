@@ -5,6 +5,8 @@ import {
 export type Composed = {
   from: string;
   to: string[];
+  cc?: string[];
+  bcc?: string[];
   subject: string;
   text: string;
   headers?: Record<string, string>;
@@ -19,16 +21,20 @@ const CONTROL = /[\u0000-\u001f\u007f]/;
 
 const fail = (error: string): Compose => ({ ok: false, error });
 
-function recipients(value: unknown) {
+function recipients(value: unknown, name: string, required: boolean) {
+  if (value === undefined) {
+    return required ? `${name} must be an address or a non-empty list of addresses` : [];
+  }
   const list = typeof value === "string" ? [value] : value;
-  if (!Array.isArray(list) || list.length === 0) return "to must be an address or a non-empty list of addresses";
-  if (list.length > MAX_RECIPIENTS) return `to may hold at most ${MAX_RECIPIENTS} addresses`;
+  if (!Array.isArray(list)) return `${name} must be an address or a list of addresses`;
+  if (required && list.length === 0) return `${name} must be an address or a non-empty list of addresses`;
+  if (list.length > MAX_RECIPIENTS) return `${name} may hold at most ${MAX_RECIPIENTS} addresses`;
   const out: string[] = [];
   for (const item of list) {
     const address = typeof item === "string" ? item.trim().toLowerCase() : "";
-    if (!ADDRESS.test(address) || address.length > 254) return "to holds an invalid address";
+    if (!ADDRESS.test(address) || address.length > 254) return `${name} holds an invalid address`;
     const domain = address.slice(address.lastIndexOf("@") + 1);
-    if (domain === SENDER_DOMAIN || domain.endsWith(`.${SENDER_DOMAIN}`)) return `to may not be on ${SENDER_DOMAIN}`;
+    if (domain === SENDER_DOMAIN || domain.endsWith(`.${SENDER_DOMAIN}`)) return `${name} may not be on ${SENDER_DOMAIN}`;
     if (!out.includes(address)) out.push(address);
   }
   return out;
@@ -51,8 +57,12 @@ export function compose(input: unknown): Compose {
   const from = typeof body.from === "string" ? body.from.trim().toLowerCase() : "";
   if (from !== ALLOWED_FROM) return fail(`from must be ${ALLOWED_FROM}`);
 
-  const to = recipients(body.to);
+  const to = recipients(body.to, "to", true);
   if (typeof to === "string") return fail(to);
+  const cc = recipients(body.cc, "cc", false);
+  if (typeof cc === "string") return fail(cc);
+  const bcc = recipients(body.bcc, "bcc", false);
+  if (typeof bcc === "string") return fail(bcc);
 
   const subject = typeof body.subject === "string" ? body.subject.trim() : "";
   if (!subject || subject.length > MAX_SUBJECT_CHARS || CONTROL.test(subject)) {
@@ -65,6 +75,8 @@ export function compose(input: unknown): Compose {
   }
 
   const message: Composed = { from, to, subject, text };
+  if (cc.length) message.cc = cc;
+  if (bcc.length) message.bcc = bcc;
   if (body.in_reply_to === undefined) {
     if (body.references !== undefined) return fail("references needs in_reply_to");
     return { ok: true, dryRun, message };

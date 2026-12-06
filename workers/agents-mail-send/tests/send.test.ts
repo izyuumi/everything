@@ -4,8 +4,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import worker from "../src/index";
 
 const TOKEN = "t".repeat(48);
+const ALLOWLIST = "mail@yumi.to, izyumi@icloud.com, me@yumiizumi.com, yumi@aikayumi.com, agent@ext.kaiwatanabe.com";
 const send = vi.fn();
-const env = { EMAIL: { send }, SEND_TOKEN: TOKEN } as unknown as Env;
+const env = { EMAIL: { send }, SEND_TOKEN: TOKEN, RECIPIENT_ALLOWLIST: ALLOWLIST } as unknown as Env;
 const valid = {
   from: "agents@mail.yumi.to",
   to: "izyumi@icloud.com",
@@ -135,8 +136,66 @@ it("rejects bad recipients, header injection and oversize input", async () => {
 });
 
 it("deduplicates recipients and lowercases them", async () => {
-  await call({ ...valid, to: ["A@Example.test", "a@example.test", "b@example.test"], dry_run: false });
-  expect(send.mock.calls[0]![0].to).toEqual(["a@example.test", "b@example.test"]);
+  await call({ ...valid, to: ["Mail@Yumi.To", "mail@yumi.to", "izyumi@icloud.com"], dry_run: false });
+  expect(send.mock.calls[0]![0].to).toEqual(["mail@yumi.to", "izyumi@icloud.com"]);
+});
+
+
+function envWith(allowlist: string | undefined) {
+  return { EMAIL: { send }, SEND_TOKEN: TOKEN, RECIPIENT_ALLOWLIST: allowlist } as unknown as Env;
+}
+
+async function allowlistRejected(body: unknown, allowlist?: string) {
+  const response = await worker.fetch(
+    new Request("https://send.test/send", {
+      method: "POST",
+      headers: { authorization: `Bearer ${TOKEN}`, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    }),
+    envWith(allowlist),
+  );
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({
+    ok: false,
+    error: "E_RECIPIENT_NOT_ALLOWED",
+    message: "every to, cc and bcc address must be on the recipient allowlist",
+  });
+  expect(send).not.toHaveBeenCalled();
+  const output = JSON.stringify(logs.mock.calls);
+  expect(output).not.toContain("@");
+}
+
+it("sends to an allowlisted address", async () => {
+  const response = await call({ ...valid, dry_run: false });
+  expect(response.status).toBe(200);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it("rejects a to address that is not on the allowlist and does not send", async () => {
+  await allowlistRejected({ ...valid, to: "blocked-test@example.com", dry_run: false }, ALLOWLIST);
+});
+
+it("rejects a mixed allowlisted to and blocked cc and does not send", async () => {
+  await allowlistRejected({ ...valid, to: "mail@yumi.to", cc: "blocked-test@example.com", dry_run: false }, ALLOWLIST);
+});
+
+it("rejects a blocked bcc and does not send", async () => {
+  await allowlistRejected({ ...valid, bcc: "blocked-test@example.com", dry_run: false }, ALLOWLIST);
+});
+
+it("matches allowlisted recipients case-insensitively", async () => {
+  const response = await call({ ...valid, to: "Mail@Yumi.To", dry_run: false });
+  expect(response.status).toBe(200);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0]![0].to).toEqual(["mail@yumi.to"]);
+});
+
+it.each(["", "   ,  "])("rejects every recipient when the allowlist is empty %j", async list => {
+  await allowlistRejected({ ...valid, dry_run: false }, list);
+});
+
+it("rejects every recipient when the allowlist var is missing", async () => {
+  await allowlistRejected({ ...valid, dry_run: false }, undefined);
 });
 
 it("reports a send failure by code without logging addresses or text", async () => {

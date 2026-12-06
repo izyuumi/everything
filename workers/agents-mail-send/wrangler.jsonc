@@ -15,6 +15,9 @@
       "invocation_logs": false
     }
   },
+  "vars": {
+    "RECIPIENT_ALLOWLIST": "mail@yumi.to, izyumi@icloud.com, me@yumiizumi.com, yumi@aikayumi.com, agent@ext.kaiwatanabe.com"
+  },
   "secrets": {
     "required": ["SEND_TOKEN"]
   }
