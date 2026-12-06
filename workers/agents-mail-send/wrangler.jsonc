@@ -1,0 +1,21 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "agents-mail-send",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-04",
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_email": [
+    { "name": "EMAIL", "allowed_sender_addresses": ["agents@mail.yumi.to"] }
+  ],
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "invocation_logs": false
+    }
+  },
+  "secrets": {
+    "required": ["SEND_TOKEN"]
+  }
+}
