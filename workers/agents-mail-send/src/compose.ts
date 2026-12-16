@@ -1,5 +1,5 @@
 import {
-  ALLOWED_FROM, MAX_RECIPIENTS, MAX_REFERENCES, MAX_REFERENCES_CHARS, MAX_SUBJECT_CHARS, MAX_TEXT_BYTES, SENDER_DOMAIN,
+  ALLOWED_FROM, MAX_HTML_BYTES, MAX_RECIPIENTS, MAX_REFERENCES, MAX_REFERENCES_CHARS, MAX_SUBJECT_CHARS, MAX_TEXT_BYTES, SENDER_DOMAIN,
 } from "./config";
 
 export type Composed = {
@@ -9,6 +9,7 @@ export type Composed = {
   bcc?: string[];
   subject: string;
   text: string;
+  html?: string;
   headers?: Record<string, string>;
 };
 
@@ -75,6 +76,17 @@ export function compose(input: unknown): Compose {
   }
 
   const message: Composed = { from, to, subject, text };
+  const html = body.html;
+  if (html !== undefined) {
+    if (typeof html !== "string") return fail("html must be a string");
+    if (!html.trim() || new TextEncoder().encode(html).length > MAX_HTML_BYTES) {
+      return fail(`html must be non-empty and at most ${MAX_HTML_BYTES} bytes`);
+    }
+    if (/<blockquote\s+type\s*=\s*(["'])cite\1/i.test(html)) {
+      return fail("html may not contain a cite blockquote");
+    }
+    message.html = html;
+  }
   if (cc.length) message.cc = cc;
   if (bcc.length) message.bcc = bcc;
   if (body.in_reply_to === undefined) {
