@@ -1,6 +1,6 @@
 # agents-mail-send
 
-Authenticated Worker endpoint that sends plain-text mail from `agents@mail.yumi.to` through Cloudflare Email Sending. It exists so the agents can answer after the owner has approved one specific message. It never reacts to inbound mail: it has no `email()` handler, and the `agents-email-intake` Worker has no send binding.
+Authenticated Worker endpoint that sends mail with a required plain-text part and an optional HTML part from `agents@mail.yumi.to` through Cloudflare Email Sending. It exists so the agents can answer after the owner has approved one specific message. It never reacts to inbound mail: it has no `email()` handler, and the `agents-email-intake` Worker has no send binding.
 
 ## Rules enforced in code
 
@@ -21,11 +21,14 @@ Authenticated Worker endpoint that sends plain-text mail from `agents@mail.yumi.
   "to": ["person@example.com"],
   "subject": "One line",
   "text": "Plain body",
+  "html": "<p>Rich body</p>",
   "in_reply_to": "<id@host>",
   "references": "<older@host> <id@host>",
   "dry_run": true
 }
 ```
+
+`html` is an optional string alongside the required `text`. HTML must contain non-whitespace content, fit within 150 KiB (153,600 UTF-8 bytes), and omit cite blockquotes such as `<blockquote type="cite">`. A dry run includes `html` in `message` when supplied.
 
 `in_reply_to` is optional and sets both `In-Reply-To` and `References`; `references` adds earlier ids and needs `in_reply_to`. A dry run returns `{ok, dry_run: true, message}` and sends nothing. A send returns `{ok, dry_run: false, message_id}`.
 

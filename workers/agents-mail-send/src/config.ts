@@ -3,6 +3,7 @@ export const SENDER_DOMAIN = "mail.yumi.to";
 export const MAX_RECIPIENTS = 5;
 export const MAX_SUBJECT_CHARS = 200;
 export const MAX_TEXT_BYTES = 100 * 1024;
+export const MAX_HTML_BYTES = 150 * 1024;
 export const MAX_REQUEST_BYTES = 256 * 1024;
 export const MAX_REFERENCES = 20;
 export const MAX_REFERENCES_CHARS = 1900;

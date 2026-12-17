@@ -86,6 +86,33 @@ it("sends only when dry_run is exactly false", async () => {
   expect(await response.json()).toEqual({ ok: true, dry_run: false, message_id: "<abc@mail.yumi.to>" });
   expect(send).toHaveBeenCalledTimes(1);
   expect(send).toHaveBeenCalledWith({ ...valid, to: [valid.to] });
+  expect(send.mock.calls[0]![0]).not.toHaveProperty("html");
+});
+
+it("includes optional HTML alongside text in dry runs and sends", async () => {
+  const html = " <p>Rich body</p> ";
+  const message = { ...valid, to: [valid.to], html };
+  const dry = await call({ ...valid, html });
+  expect(dry.status).toBe(200);
+  expect(await dry.json()).toEqual({ ok: true, dry_run: true, message });
+  expect(send).not.toHaveBeenCalled();
+
+  const live = await call({ ...valid, html, dry_run: false });
+  expect(live.status).toBe(200);
+  expect(send).toHaveBeenCalledExactlyOnceWith(message);
+});
+
+it.each([
+  ["non-string", null, "html must be a string"],
+  ["blank", " \t\n", "html must be non-empty and at most 153600 bytes"],
+  ["oversize", "é".repeat(75 * 1024 + 1), "html must be non-empty and at most 153600 bytes"],
+  ["double-quoted cite", '<blockquote type="cite">Quoted</blockquote>', "html may not contain a cite blockquote"],
+  ["single-quoted uppercase cite", "<BLOCKQUOTE TYPE='CITE'>Quoted</BLOCKQUOTE>", "html may not contain a cite blockquote"],
+])("rejects %s HTML", async (_case, html, error) => {
+  const response = await call({ ...valid, html, dry_run: false });
+  expect(response.status).toBe(400);
+  expect(await response.json()).toEqual({ ok: false, error });
+  expect(send).not.toHaveBeenCalled();
 });
 
 it.each(["false", 0, null, "no"])("treats dry_run=%j as invalid and does not send", async value => {
